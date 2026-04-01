@@ -1,262 +1,292 @@
 # AI
 
-//Función: obtener organizaciones de la API
-getOrganizations(): Observable<Organization[]> {
-return this.http.get<Organization[]>(
-`${this.baseUrl}/organizations`
-);
+.admin-page {
+    padding: 1rem 0;
 }
 
-@Component({
-selector: 'app-user-list',
-standalone: true,
-imports: [CommonModule, ReactiveFormsModule],
-templateUrl: './user-list.html',
-styleUrls: ['./user-list.css'],
-})
-export class UserList implements OnInit {
-users: User[] = [];
-organizations: Organization[] = [];
-filteredUsers: User[] = [];
-searchControl = new FormControl('');
-loading = false;
-errorMsg = '';
-isFormVisible = false;
-userForm!: FormGroup;
-isEditing = false;
-editingUserId: string | null = null;
-expanded: { [key: string]: boolean } = {};
-limit = 10;
-showAllUsers = false;
-
-constructor(
-private api: UserService,
-private fb: FormBuilder,
-private cdr: ChangeDetectorRef,
-private dialog: MatDialog,
-) {
-this.userForm = this.fb.group({
-name: ['', Validators.required],
-email: ['', [Validators.required, Validators.email]],
-password: ['', [Validators.required, Validators.minLength(6)]],
-confirmPassword: ['', Validators.required],
-organization: ['', Validators.required],
-});
-
-    this.searchControl = new FormControl('');
+.admin-header {
+    margin-bottom: 2rem;
 }
 
-// Function to validate that passwords are identical
-passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
-const password = control.get('password')?.value;
-const confirmPassword = control.get('confirmPassword')?.value;
+.admin-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+}
 
-    // We only validate if both fields have something written
-    if (password && confirmPassword && password !== confirmPassword) {
-      control.get('confirmPassword')?.setErrors({ passwordMismatch: true });
-      return { passwordMismatch: true };
+.admin-subtitle {
+    font-size: 0.875rem;
+    color: #666;
+    margin: 0;
+}
+
+.section-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin: 0 0 1rem;
+}
+
+/* ─── Alerts ─── */
+
+.alert {
+    padding: 0.65rem 1rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    margin-bottom: 1.25rem;
+}
+
+.alert-success {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+}
+
+.alert-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+/* ─── Table ─── */
+
+.admin-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+}
+
+.admin-table th {
+    text-align: left;
+    padding: 0.5rem 0.75rem;
+    border-bottom: 2px solid #e5e7eb;
+    font-weight: 600;
+    color: #374151;
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.admin-table td {
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid #f3f4f6;
+    vertical-align: middle;
+}
+
+.admin-table tr:last-child td {
+    border-bottom: none;
+}
+
+.muted {
+    color: #6b7280;
+}
+
+/* ─── Role badge ─── */
+
+.role-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.role-badge.admin {
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+/* ─── Delete button ─── */
+
+.btn-delete {
+    padding: 4px 12px;
+    border-radius: 6px;
+    border: 1px solid #fecaca;
+    background: white;
+    color: #dc2626;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+.btn-delete:hover:not(:disabled) {
+    background: #fef2f2;
+}
+
+.btn-delete:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.loading-text,
+.empty-text {
+    color: #9ca3af;
+    font-size: 0.875rem;
+}
+
+
+<div class="admin-page">
+    <div class="admin-header">
+        <h1 class="admin-title">Admin Panel</h1>
+        <p class="admin-subtitle">Logged in as <strong>{{ authService.currentUser()?.name }}</strong> · role: <span class="role-badge">{{ authService.currentUser()?.role }}</span></p>
+    </div>
+
+    @if (successMessage()) {
+        <div class="alert alert-success">✓ {{ successMessage() }}</div>
     }
-    return null;
-}
+    @if (errorMessage()) {
+        <div class="alert alert-error">✗ {{ errorMessage() }}</div>
+    }
 
-//Function: read
-ngOnInit(): void {
-this.load();
-this.loadOrganizations();
+    <section class="admin-section">
+        <h2 class="section-title">All Users</h2>
 
-    this.searchControl.valueChanges.subscribe((value) => {
-      const term = value?.toLowerCase() ?? '';
-
-      this.filteredUsers = this.users.filter((user) => user.name.toLowerCase().includes(term));
-    });
-}
-
-load(): void {
-this.loading = true;
-this.errorMsg = '';
-this.cdr.detectChanges();
-
-    this.api.getUsers().subscribe({
-      next: (res: any) => {
-        // Handle response whether it is the array directly or an object with users property
-        if (Array.isArray(res)) {
-          this.users = res;
-        } else if (res && Array.isArray(res.users)) {
-          this.users = res.users;
-        } else {
-           this.users = [];
-           console.warn('Unexpected response format from getUsers', res);
+        @if (loading()) {
+            <p class="loading-text">Loading users…</p>
+        } @else if (users().length === 0) {
+            <p class="empty-text">No users found.</p>
+        } @else {
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Organization</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (user of users(); track user._id) {
+                        <tr>
+                            <td>{{ user.name }}</td>
+                            <td class="muted">{{ user.email }}</td>
+                            <td>
+                                <span class="role-badge" [class.admin]="user.role === 'admin'">
+                                    {{ user.role }}
+                                </span>
+                            </td>
+                            <td class="muted">{{ orgName(user.organization) }}</td>
+                            <td>
+                                <button
+                                    class="btn-delete"
+                                    (click)="deleteUser(user._id, user.name)"
+                                    [disabled]="user._id === authService.currentUser()?._id"
+                                    [title]="user._id === authService.currentUser()?._id ? 'Cannot delete yourself' : 'Delete user'"
+                                >
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
         }
+    </section>
+</div>
 
-        this.filteredUsers = [...this.users];
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-      error: (err) => {
-        console.error(err);
-        this.errorMsg = 'Could not load users.';
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-    });
-}
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from '../services/auth.service';
 
-//Function: trackBy to optimize ngFor
-trackById(_index: number, u: User): string {
-return u._id;
-}
+export const authGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
 
-//Function: get organization name to display in the table
-organizationLabel(u: User): string {
-const org = u.organization;
-if (!org) return '-';
-if (typeof org === 'string') return org;
-return (org as Organization).name ?? '-';
-}
+    if (authService.isAuthenticated()) return true;
 
-// Function: read
-ngOnInit(): void {
-this.load();
+    router.navigate(['/login']);
+    return false;
+};
 
-    this.searchControl.valueChanges.subscribe((value) => {
-      const term = value?.toLowerCase() ?? '';
+export const guestGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
 
-      this.filteredOrganizations = this.organizations.filter((org) =>
-        org.name.toLowerCase().includes(term),
-      );
-    });
-}
+    if (!authService.isAuthenticated()) return true;
 
-load(): void {
-this.loading = true;
-this.errorMsg = '';
-this.cdr.detectChanges();
+    router.navigate(['/organizations']);
+    return false;
+};
 
-    this.api.getOrganizations().subscribe({
-      next: (res) => {
-        this.organizations = res as any as Organization[];
-        this.filteredOrganizations = [...this.organizations];
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-      error: () => {
-        this.errorMsg = 'Could not load organizations.';
-        this.loading = false;
-        this.cdr.detectChanges();
-      },
-    });
-}
+export const adminGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
 
-// Function: trackBy to optimize ngFor
-trackById(_index: number, org: Organization): string {
-return org._id;
-}
-
-// Function: show form
-showFormHandler(): void {
-this.showForm = true;
-}
-
-// Function: show more organizations
-showMore(): void {
-this.showAllOrganizations = true;
-}
-
-get visibleOrganizations(): Organization[] {
-if (this.showAllOrganizations) {
-return this.filteredOrganizations;
-}
-return this.filteredOrganizations.slice(0, this.limit);
-}
-
-// Function: edit organization
-edit(org: Organization): void {
-this.showForm = true;
-this.isEditing = true;
-this.editingOrganizationId = org._id;
-
-    this.organizationForm.patchValue({
-      name: org.name,
-    });
-}
-
-// Function: save organization (create or update)
-save(): void {
-if (this.organizationForm.invalid) return;
-
-    const name = this.organizationForm.value.name;
-
-    if (this.isEditing && this.editingOrganizationId) {
-      // UPDATE
-      this.api.updateOrganization(this.editingOrganizationId, name).subscribe({
-        next: () => {
-          this.resetForm();
-          this.load();
-        },
-        error: () => {
-          this.errorMsg = 'Could not update organization.';
-        },
-      });
-    } else {
-      // CREATE
-      this.api.createOrganization(name).subscribe({
-        next: () => {
-          this.resetForm();
-          this.load();
-        },
-        error: () => {
-          this.errorMsg = 'Could not create organization.';
-        },
-      });
+    if (!authService.isAuthenticated()) {
+        router.navigate(['/login']);
+        return false;
     }
-}
 
-// expansion state to show full name
-toggleExpand(id: string): void {
-this.expanded[id] = !this.expanded[id];
-}
+    if (authService.currentUser()?.role === 'admin') return true;
 
-// Function: reset form
-resetForm(): void {
-this.showForm = false;
-this.isEditing = false;
-this.editingOrganizationId = null;
-this.organizationForm.reset();
-}
+    // Authenticated but not admin — send back to organizations
+    router.navigate(['/organizations']);
+    return false;
+};
 
-// Function: confirm delete
-confirmDelete(id: string, name?: string) {
-const dialogRef = this.dialog.open(ConfirmDialogComponent, {
-data: name,
-});
 
-    dialogRef.afterClosed().subscribe((result) => {
-      if (result) {
-        this.delete(id);
-      }
-    });
-}
+import {
+    HttpInterceptorFn,
+    HttpRequest,
+    HttpHandlerFn,
+    HttpErrorResponse,
+} from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { AuthService } from '../services/auth.service';
 
-// Function: delete organization
-delete(id: string): void {
-this.errorMsg = '';
-this.loading = true;
+let isRefreshing = false;
 
-    this.api.deleteOrganization(id).subscribe({
-      next: () => {
-        this.load();
-      },
-      error: () => {
-        this.errorMsg = 'Error deleting';
-        this.loading = false;
-      },
-    });
-}
+export const authInterceptor: HttpInterceptorFn = (
+    req: HttpRequest<unknown>,
+    next: HttpHandlerFn
+) => {
+    const authService = inject(AuthService);
 
-selectOrganization(org: Organization): void {
-this.selectedOrganization = org;
-}
-}
+    // Skip attaching token to auth endpoints (login, signup, refresh, logout)
+    const isAuthEndpoint =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/signup') ||
+        req.url.includes('/auth/refresh') ||
+        req.url.includes('/auth/logout');
+
+    const token = authService.accessToken();
+
+    const authReq =
+        token && !isAuthEndpoint
+            ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+            : req;
+
+    return next(authReq).pipe(
+        catchError((error: HttpErrorResponse) => {
+            // Only attempt refresh on 401 for non-auth endpoints
+            if (error.status === 401 && !isAuthEndpoint && !isRefreshing) {
+                isRefreshing = true;
+
+                return authService.refreshToken().pipe(
+                    switchMap((res) => {
+                        isRefreshing = false;
+                        // Retry the original request with the new token
+                        const retried = req.clone({
+                            setHeaders: { Authorization: `Bearer ${res.accessToken}` },
+                        });
+                        return next(retried);
+                    }),
+                    catchError((refreshError) => {
+                        isRefreshing = false;
+                        // refreshToken() already calls clearSession() + redirects to /login
+                        return throwError(() => refreshError);
+                    })
+                );
+            }
+
+            return throwError(() => error);
+        })
+    );
+};
+
 
 # MiniSpa
 
@@ -268,7 +298,10 @@ This project was generated using [Angular CLI](https://github.com/angular/angula
 src/
 ├── environments/
 │   └── environment.ts
-│
+├── index.html
+├── main.server.ts
+├── main.ts
+├── server.ts
 └── app/
     ├── app.ts
     ├── app.spec.ts
@@ -280,19 +313,36 @@ src/
     ├── app.routes.server.ts
     │
     ├── models/
+    │   ├── organization.model.ts
+    │   └── user.model.ts
     │
     ├── services/
-    │   ├── organizacion.service.ts
+    │   ├── organization.service.ts
+    |   ├── user.service.ts
+    |   ├── user.spec.ts
+    |   └── organization.spec.ts
     │
-    ├── organizacion-list/
-    │   ├── organizacion-list.css
+    ├── organization-list/
+    │   ├── organization-list.css
+    │   ├── organization-list.html
+    │   ├── organization-list.spec.ts
+    │   └── organization-list.ts
     │
-    ├── usuario-list/
-    │   ├── usuario-list.html
-    │   └── usuario-list.css
+    ├── organization-user-manager/
+    │   ├── organization-user-manager.css
+    │   ├── organization-user-manager.html
+    │   └── organization-user-manager.ts
+    │
+    ├── user-list/
+    │   ├── user-list.html
+    │   ├── user-list.ts
+    │   └── user-list.css
     │
     └── confirm-dialog/
-        ├── organizacion-list.css
+        ├── confirm-dialog.css
+        ├── confirm-dialog.html
+        ├── confirm-dialog.ts
+        └── confirm-dialog.spec.ts
 ```
 
 ---

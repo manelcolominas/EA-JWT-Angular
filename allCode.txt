@@ -1,0 +1,1462 @@
+
+
+==================== src/app/app.config.server.ts ====================
+
+import { mergeApplicationConfig, ApplicationConfig } from '@angular/core';
+import { provideServerRendering, withRoutes } from '@angular/ssr';
+import { appConfig } from './app.config';
+import { serverRoutes } from './app.routes.server';
+
+const serverConfig: ApplicationConfig = {
+  providers: [
+    provideServerRendering(withRoutes(serverRoutes))
+  ]
+};
+
+export const config = mergeApplicationConfig(appConfig, serverConfig);
+
+
+
+
+==================== src/app/app.config.ts ====================
+
+import { ApplicationConfig, provideBrowserGlobalErrorListeners } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/http';
+import { provideClientHydration, withEventReplay } from '@angular/platform-browser';
+
+import { routes } from './app.routes';
+import { authInterceptor } from './interceptors/auth.interceptor';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    provideClientHydration(withEventReplay()),
+    provideHttpClient(
+      withFetch(),
+      withInterceptors([authInterceptor])
+    ),
+  ],
+};
+
+
+
+
+==================== src/app/app.routes.server.ts ====================
+
+import { RenderMode, ServerRoute } from '@angular/ssr';
+
+export const serverRoutes: ServerRoute[] = [
+  {
+    path: '**',
+    renderMode: RenderMode.Client,
+  }
+];
+
+
+
+
+==================== src/app/app.routes.ts ====================
+
+import { Routes } from '@angular/router';
+import { OrganizationList } from './organization-list/organization-list';
+import { UserList } from './user-list/user-list';
+import { authGuard, guestGuard } from './guards/auth.guard';
+
+export const routes: Routes = [
+  // Public routes — redirect to /organizations if already logged in
+  {
+    path: 'login',
+    loadComponent: () => import('./login/login').then((m) => m.LoginComponent),
+    canActivate: [guestGuard],
+  },
+  {
+    path: 'signup',
+    loadComponent: () => import('./signup/signup').then((m) => m.SignupComponent),
+    canActivate: [guestGuard],
+  },
+
+  // Protected routes
+  { path: 'organizations', component: OrganizationList, canActivate: [authGuard] },
+  { path: 'users', component: UserList, canActivate: [authGuard] },
+
+  // Default
+  { path: '', redirectTo: 'organizations', pathMatch: 'full' },
+  { path: '**', redirectTo: 'organizations' },
+];
+
+
+
+
+==================== src/app/app.spec.ts ====================
+
+import { TestBed } from '@angular/core/testing';
+import { App } from './app';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [App],
+    }).compileComponents();
+  });
+
+  it('should create the app', () => {
+    const fixture = TestBed.createComponent(App);
+    const app = fixture.componentInstance;
+    expect(app).toBeTruthy();
+  });
+
+  it('should render title', async () => {
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, mini-spa');
+  });
+});
+
+
+
+
+==================== src/app/app.ts ====================
+
+import { Component, inject } from '@angular/core';
+import { RouterModule } from '@angular/router';
+import { AuthService } from './services/auth.service';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterModule],
+  templateUrl: './app.html',
+  styleUrls: ['./app.css'],
+})
+export class App {
+  authService = inject(AuthService);
+
+  logout(): void {
+    this.authService.logout();
+  }
+}
+
+
+
+
+==================== src/app/confirm-dialog/confirm-dialog.spec.ts ====================
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ConfirmDialogComponent } from './confirm-dialog';
+
+describe('ConfirmDialogComponent', () => {
+  let component: ConfirmDialogComponent;
+  let fixture: ComponentFixture<ConfirmDialogComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      declarations: [ ConfirmDialogComponent ]
+    })
+    .compileComponents();
+
+    fixture = TestBed.createComponent(ConfirmDialogComponent);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+
+==================== src/app/confirm-dialog/confirm-dialog.ts ====================
+
+import { Component, Inject } from '@angular/core';
+import { MAT_DIALOG_DATA, MatDialogRef, MatDialogModule } from '@angular/material/dialog';
+import { MatButtonModule } from '@angular/material/button';
+
+@Component({
+  standalone: true,
+  imports: [MatDialogModule, MatButtonModule],
+  templateUrl: './confirm-dialog.html',
+  styleUrls: ['./confirm-dialog.css']
+})
+export class ConfirmDialogComponent {
+  name: string;
+
+  constructor(private dialogRef: MatDialogRef<ConfirmDialogComponent>, @Inject(MAT_DIALOG_DATA) name: string) {
+    this.name = name;
+  }
+
+  onYes() {
+    this.dialogRef.close(true);
+  }
+
+  onNo() {
+    this.dialogRef.close(false);
+  }
+}
+
+
+
+
+==================== src/app/guards/auth.guard.ts ====================
+
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from '../services/auth.service';
+
+export const authGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
+
+    if (authService.isAuthenticated()) return true;
+
+    router.navigate(['/login']);
+    return false;
+};
+
+export const guestGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
+
+    if (!authService.isAuthenticated()) return true;
+
+    router.navigate(['/organizations']);
+    return false;
+};
+
+export const adminGuard: CanActivateFn = () => {
+    const authService = inject(AuthService);
+    const router = inject(Router);
+
+    if (!authService.isAuthenticated()) {
+        router.navigate(['/login']);
+        return false;
+    }
+
+    if (authService.currentUser()?.role === 'admin') return true;
+
+    // Authenticated but not admin — send back to organizations
+    router.navigate(['/organizations']);
+    return false;
+};
+
+
+
+==================== src/app/interceptors/auth.interceptor.ts ====================
+
+import {
+    HttpInterceptorFn,
+    HttpRequest,
+    HttpHandlerFn,
+    HttpErrorResponse,
+} from '@angular/common/http';
+import { inject } from '@angular/core';
+import { catchError, switchMap, throwError } from 'rxjs';
+import { AuthService } from '../services/auth.service';
+
+let isRefreshing = false;
+
+export const authInterceptor: HttpInterceptorFn = (
+    req: HttpRequest<unknown>,
+    next: HttpHandlerFn
+) => {
+    const authService = inject(AuthService);
+
+    // Skip attaching token to auth endpoints (login, signup, refresh, logout)
+    const isAuthEndpoint =
+        req.url.includes('/auth/login') ||
+        req.url.includes('/auth/signup') ||
+        req.url.includes('/auth/refresh') ||
+        req.url.includes('/auth/logout');
+
+    const token = authService.accessToken();
+
+    const authReq =
+        token && !isAuthEndpoint
+            ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } })
+            : req;
+
+    return next(authReq).pipe(
+        catchError((error: HttpErrorResponse) => {
+            // Only attempt refresh on 401 for non-auth endpoints
+            if (error.status === 401 && !isAuthEndpoint && !isRefreshing) {
+                isRefreshing = true;
+
+                return authService.refreshToken().pipe(
+                    switchMap((res) => {
+                        isRefreshing = false;
+                        // Retry the original request with the new token
+                        const retried = req.clone({
+                            setHeaders: { Authorization: `Bearer ${res.accessToken}` },
+                        });
+                        return next(retried);
+                    }),
+                    catchError((refreshError) => {
+                        isRefreshing = false;
+                        // refreshToken() already calls clearSession() + redirects to /login
+                        return throwError(() => refreshError);
+                    })
+                );
+            }
+
+            return throwError(() => error);
+        })
+    );
+};
+
+
+
+
+==================== src/app/login/login.ts ====================
+
+import { Component, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../services/auth.service';
+
+@Component({
+    selector: 'app-login',
+    standalone: true,
+    imports: [CommonModule, FormsModule, RouterLink],
+    templateUrl: './login.html',
+    styleUrl: './login.css',
+})
+export class LoginComponent {
+    email = '';
+    password = '';
+
+    loading = signal(false);
+    errorMessage = signal<string | null>(null);
+
+    constructor(private authService: AuthService, private router: Router) {}
+
+    onSubmit(): void {
+        if (!this.email || !this.password) return;
+
+        this.loading.set(true);
+        this.errorMessage.set(null);
+
+        this.authService.login({ email: this.email, password: this.password }).subscribe({
+            next: () => {
+                this.loading.set(false);
+                this.router.navigate(['/organizations']);
+            },
+            error: (err) => {
+                this.loading.set(false);
+                const msg =
+                    err?.error?.message ||
+                    (err?.status === 401 ? 'Invalid email or password.' : 'Login failed. Try again.');
+                this.errorMessage.set(msg);
+            },
+        });
+    }
+}
+
+
+
+
+==================== src/app/models/auth.model.ts ====================
+
+export interface LoginRequest {
+    email: string;
+    password: string;
+}
+
+export interface SignupRequest {
+    name: string;
+    email: string;
+    password: string;
+    organization: string;
+}
+
+export interface AuthUser {
+    _id: string;
+    name: string;
+    email: string;
+    role: 'user' | 'admin';
+    organization: string;
+}
+
+export interface LoginResponse {
+    message: string;
+    accessToken: string;
+    usuario: AuthUser;
+}
+
+export interface SignupResponse {
+    user: AuthUser;
+    accessToken: string;
+}
+
+export interface RefreshResponse {
+    accessToken: string;
+}
+
+
+
+==================== src/app/models/organization.model.ts ====================
+
+import { User } from './user.model';
+
+export interface Organization {
+  _id: string;
+  name: string;
+  users: User[];
+}
+
+
+
+
+==================== src/app/models/user.model.ts ====================
+
+import { Organization } from './organization.model';
+
+export interface User {
+  _id: string;
+  name: string;
+  email: string;
+  password?: string;
+  organization?: Organization;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+
+
+
+==================== src/app/organization-list/organization-list.spec.ts ====================
+
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { OrganizationList } from './organization-list';
+
+describe('OrganizationList', () => {
+  let component: OrganizationList;
+  let fixture: ComponentFixture<OrganizationList>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OrganizationList],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(OrganizationList);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+
+
+==================== src/app/organization-list/organization-list.ts ====================
+
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { OrganizationService } from '../services/organization.service';
+import { Organization } from '../models/organization.model';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  FormGroup,
+  Validators,
+  FormControl,
+} from '@angular/forms';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
+import { OrganizationUserManager } from '../organization-user-manager/organization-user-manager';
+
+@Component({
+  selector: 'app-organization-list',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule, MatDialogModule, OrganizationUserManager],
+  templateUrl: './organization-list.html',
+  styleUrls: ['./organization-list.css'],
+})
+export class OrganizationList implements OnInit {
+  organizations: Organization[] = [];
+  filteredOrganizations: Organization[] = [];
+  searchControl = new FormControl('');
+  loading = true;
+  errorMsg = '';
+  showForm = false;
+  organizationForm!: FormGroup;
+  isEditing = false;
+  editingOrganizationId: string | null = null;
+  expanded: { [key: string]: boolean } = {};
+  limit = 10;
+  showAllOrganizations = false;
+  selectedOrganization: Organization | null = null;
+
+  constructor(
+    private api: OrganizationService,
+    private fb: FormBuilder,
+    private cdr: ChangeDetectorRef,
+    private dialog: MatDialog,
+  ) {
+    this.organizationForm = this.fb.group({
+      name: ['', Validators.required],
+    });
+  }
+
+  // Function: read
+  ngOnInit(): void {
+    this.load();
+
+    this.searchControl.valueChanges.subscribe((value) => {
+      const term = value?.toLowerCase() ?? '';
+
+      this.filteredOrganizations = this.organizations.filter((org) =>
+        org.name.toLowerCase().includes(term),
+      );
+    });
+  }
+
+  load(): void {
+    this.loading = true;
+    this.errorMsg = '';
+    this.cdr.detectChanges();
+
+    this.api.getOrganizations().subscribe({
+      next: (res) => {
+        this.organizations = res as any as Organization[];
+        this.filteredOrganizations = [...this.organizations];
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+      error: () => {
+        this.errorMsg = 'Could not load organizations.';
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  // Function: trackBy to optimize ngFor
+  trackById(_index: number, org: Organization): string {
+    return org._id;
+  }
+
+  // Function: show form
+  showFormHandler(): void {
+    this.showForm = true;
+  }
+
+  // Function: show more organizations
+  showMore(): void {
+    this.showAllOrganizations = true;
+  }
+
+  get visibleOrganizations(): Organization[] {
+    if (this.showAllOrganizations) {
+      return this.filteredOrganizations;
+    }
+    return this.filteredOrganizations.slice(0, this.limit);
+  }
+
+  // Function: edit organization
+  edit(org: Organization): void {
+    this.showForm = true;
+    this.isEditing = true;
+    this.editingOrganizationId = org._id;
+
+    this.organizationForm.patchValue({
+      name: org.name,
+    });
+  }
+
+  // Function: save organization (create or update)
+  save(): void {
+    if (this.organizationForm.invalid) return;
+
+    const name = this.organizationForm.value.name;
+
+    if (this.isEditing && this.editingOrganizationId) {
+      // UPDATE
+      this.api.updateOrganization(this.editingOrganizationId, name).subscribe({
+        next: () => {
+          this.resetForm();
+          this.load();
+        },
+        error: () => {
+          this.errorMsg = 'Could not update organization.';
+        },
+      });
+    } else {
+      // CREATE
+      this.api.createOrganization(name).subscribe({
+        next: () => {
+          this.resetForm();
+          this.load();
+        },
+        error: () => {
+          this.errorMsg = 'Could not create organization.';
+        },
+      });
+    }
+  }
+
+  // expansion state to show full name
+  toggleExpand(id: string): void {
+    this.expanded[id] = !this.expanded[id];
+  }
+
+  // Function: reset form
+  resetForm(): void {
+    this.showForm = false;
+    this.isEditing = false;
+    this.editingOrganizationId = null;
+    this.organizationForm.reset();
+  }
+
+  // Function: confirm delete
+  confirmDelete(id: string, name?: string) {
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: name,
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result) {
+        this.delete(id);
+      }
+    });
+  }
+
+  // Function: delete organization
+  delete(id: string): void {
+    this.errorMsg = '';
+    this.loading = true;
+
+    this.api.deleteOrganization(id).subscribe({
+      next: () => {
+        this.load();
+      },
+      error: () => {
+        this.errorMsg = 'Error deleting';
+        this.loading = false;
+      },
+    });
+  }
+
+  selectOrganization(org: Organization): void {
+    this.selectedOrganization = org;
+  }
+}
+
+
+
+
+==================== src/app/organization-user-manager/organization-user-manager.ts ====================
+
+import { Component, Input, OnInit, OnChanges, SimpleChanges } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { Organization } from '../models/organization.model';
+import { User } from '../models/user.model';
+import { UserService } from '../services/user.service';
+import { OrganizationService } from '../services/organization.service';
+
+@Component({
+  selector: 'app-organization-user-manager',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './organization-user-manager.html',
+  styleUrls: ['./organization-user-manager.css'],
+})
+export class OrganizationUserManager implements OnInit, OnChanges {
+  @Input() organization!: Organization;
+  availableUsers: User[] = [];
+  organizationUsers: User[] = [];
+
+  constructor(private userService: UserService, private organizationService: OrganizationService) {}
+
+  ngOnInit(): void {
+    this.loadUsers();
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['organization'] && this.organization) {
+      this.loadUsers();
+    }
+  }
+
+  loadUsers(): void {
+    if (!this.organization) return;
+
+    this.userService.getUsers().subscribe((users) => {
+      this.organizationUsers = users.filter((u) => u.organization && u.organization._id === this.organization._id);
+      this.availableUsers = users.filter((u) => !u.organization || u.organization._id !== this.organization._id);
+    });
+  }
+
+  addUser(user: User): void {
+    if (!this.organization) return;
+    this.userService.updateUserOrganization(user._id, this.organization._id).subscribe(() => {
+        this.loadUsers();
+    });
+  }
+
+  removeUser(user: User): void {
+    if (!this.organization) return;
+    this.organizationService.removeUserFromOrganization(this.organization._id, user._id).subscribe({
+      next: () => {
+        this.loadUsers();
+      },
+      error: (error) => {
+        console.error('Error removing user from organization:', error);
+        // Aquí podrías mostrar un mensaje de error al usuario
+      }
+    });
+  }
+}
+
+
+
+
+==================== src/app/services/auth.service.ts ====================
+
+import { Injectable, signal, computed, inject, PLATFORM_ID } from '@angular/core';
+import { isPlatformBrowser } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { Observable, tap, catchError, throwError } from 'rxjs';
+import { environment } from '../../environments/environment';
+import {
+    LoginRequest,
+    SignupRequest,
+    LoginResponse,
+    SignupResponse,
+    RefreshResponse,
+    AuthUser,
+} from '../models/auth.model';
+
+@Injectable({
+    providedIn: 'root',
+})
+export class AuthService {
+    private readonly apiUrl = environment.apiUrl;
+    private readonly TOKEN_KEY = 'access_token';
+    private readonly USER_KEY = 'auth_user';
+
+    private platformId = inject(PLATFORM_ID);
+    private isBrowser = isPlatformBrowser(this.platformId);
+
+    private _accessToken = signal<string | null>(this.loadToken());
+    private _currentUser = signal<AuthUser | null>(this.loadUser());
+
+    readonly isAuthenticated = computed(() => !!this._accessToken());
+    readonly currentUser = computed(() => this._currentUser());
+    readonly accessToken = computed(() => this._accessToken());
+
+    constructor(private http: HttpClient, private router: Router) {}
+
+    // ─── Auth Actions ───────────────────────────────────────────────────────────
+
+    login(credentials: LoginRequest): Observable<LoginResponse> {
+        return this.http
+            .post<LoginResponse>(`${this.apiUrl}/auth/login`, credentials, {
+                withCredentials: true,
+            })
+            .pipe(
+                tap((res) => this.setSession(res.accessToken, res.usuario)),
+                catchError(this.handleError)
+            );
+    }
+
+    signup(data: SignupRequest): Observable<SignupResponse> {
+        return this.http
+            .post<SignupResponse>(`${this.apiUrl}/auth/signup`, data, {
+                withCredentials: true,
+            })
+            .pipe(
+                tap((res) => this.setSession(res.accessToken, res.user)),
+                catchError(this.handleError)
+            );
+    }
+
+    logout(): void {
+        this.http
+            .post(`${this.apiUrl}/auth/logout`, {}, { withCredentials: true })
+            .subscribe({
+                complete: () => this.clearSession(),
+                error: () => this.clearSession(),
+            });
+    }
+
+    refreshToken(): Observable<RefreshResponse> {
+        return this.http
+            .post<RefreshResponse>(`${this.apiUrl}/auth/refresh`, {}, { withCredentials: true })
+            .pipe(
+                tap((res) => {
+                    this._accessToken.set(res.accessToken);
+                    if (this.isBrowser) {
+                        localStorage.setItem(this.TOKEN_KEY, res.accessToken);
+                    }
+                }),
+                catchError((err) => {
+                    this.clearSession();
+                    return throwError(() => err);
+                })
+            );
+    }
+
+    // ─── Session Helpers ────────────────────────────────────────────────────────
+
+    private setSession(token: string, user: AuthUser): void {
+        if (this.isBrowser) {
+            localStorage.setItem(this.TOKEN_KEY, token);
+            localStorage.setItem(this.USER_KEY, JSON.stringify(user));
+        }
+        this._accessToken.set(token);
+        this._currentUser.set(user);
+    }
+
+    private clearSession(): void {
+        if (this.isBrowser) {
+            localStorage.removeItem(this.TOKEN_KEY);
+            localStorage.removeItem(this.USER_KEY);
+        }
+        this._accessToken.set(null);
+        this._currentUser.set(null);
+        this.router.navigate(['/login']);
+    }
+
+    private loadToken(): string | null {
+        if (!isPlatformBrowser(this.platformId ?? 'server')) return null;
+        return localStorage.getItem(this.TOKEN_KEY);
+    }
+
+    private loadUser(): AuthUser | null {
+        if (!isPlatformBrowser(this.platformId ?? 'server')) return null;
+        const stored = localStorage.getItem(this.USER_KEY);
+        return stored ? JSON.parse(stored) : null;
+    }
+
+    private handleError(error: any): Observable<never> {
+        return throwError(() => error);
+    }
+}
+
+
+
+
+==================== src/app/services/organization.service.ts ====================
+
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { Organization } from '../models/organization.model';
+import { environment } from '../../environments/environment';
+import { User } from '../models/user.model';
+
+
+@Injectable({
+  providedIn: 'root',
+})
+export class OrganizationService {
+  private baseUrl = environment.apiUrl;
+
+  constructor(private http: HttpClient) {}
+
+  //Función: obtener organizaciones de la API
+  getOrganizations(): Observable<Organization[]> {
+    return this.http.get<Organization[]>(
+      `${this.baseUrl}/organizations`
+    );
+  }
+
+  //Función: obtener una organización por su ID
+  getOrganizationById(organizationId: string): Observable<Organization> {
+    return this.http.get<Organization>(`${this.baseUrl}/organizations/${organizationId}`);
+  }
+
+  //Función: crear nueva organización
+  createOrganization(name: string): Observable<Organization> {
+    return this.http.post<Organization>(`${this.baseUrl}/organizations`, { name });
+  }
+
+  //Función: actualizar organización existente
+  updateOrganization(organizationId: string, name: string): Observable<Organization> {
+    return this.http.put<Organization>(`${this.baseUrl}/organizations/${organizationId}`, { name });
+  }
+
+  //Función: eliminar organización
+  deleteOrganization(organizationId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/organizations/${organizationId}`);
+  }
+
+  //Función: obtener los usuarios de una organización
+  getUsersByOrganization(organizationId: string): Observable<User[]> {
+    return this.http.get<User[]>(`${this.baseUrl}/organizations/${organizationId}/full`);
+  }
+
+  //Función: eliminar usuario de una organización
+  removeUserFromOrganization(organizationId: string, userId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/organizations/${organizationId}/users/${userId}`);
+  }
+}
+
+
+
+
+==================== src/app/services/organization.spec.ts ====================
+
+import { TestBed } from '@angular/core/testing';
+
+import { OrganizationService } from './organization.service';
+
+describe('OrganizationService', () => {
+  let service: OrganizationService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(OrganizationService);
+  });
+
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+});
+
+
+
+
+==================== src/app/services/user.service.ts ====================
+
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { environment } from '../../environments/environment';
+import { Organization } from '../models/organization.model';
+import { User } from '../models/user.model';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class UserService {
+  private baseUrl = environment.apiUrl;
+
+  constructor(private http: HttpClient) {}
+
+  getUsers(): Observable<User[]> {
+    return this.http.get<User[]>(`${this.baseUrl}/users`);
+  }
+
+  getOrganizations(): Observable<Organization[]> {
+    return this.http.get<Organization[]>(`${this.baseUrl}/organizations`);
+  }
+
+  getUserById(id: string): Observable<User> {
+    return this.http.get<User>(`${this.baseUrl}/users/${id}`);
+  }
+
+  createUser(
+    name: string,
+    email: string,
+    password: string,
+    organization: string,
+  ): Observable<User> {
+    return this.http.post<User>(`${this.baseUrl}/users`, {
+      name,
+      email,
+      password,
+      organization,
+    });
+  }
+
+  updateUser(
+    id: string,
+    name: string,
+    email: string,
+    password: string,
+    organization: string,
+  ): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/users/${id}`, {
+      name,
+      email,
+      password,
+      organization,
+    });
+  }
+
+  updateUserOrganization(id: string, organizationId: string): Observable<User> {
+    return this.http.put<User>(`${this.baseUrl}/users/${id}/organization`, { organization: organizationId });
+  }
+
+  deleteUser(id: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/users/${id}`);
+  }
+}
+
+
+
+
+==================== src/app/services/user.spec.ts ====================
+
+import { TestBed } from '@angular/core/testing';
+
+import { UserService } from './user.service';
+
+
+describe('UserService', () => {
+  let service: UserService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(UserService);
+  });
+
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+});
+
+
+
+
+==================== src/app/signup/signup.ts ====================
+
+import { Component, signal, OnInit } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { HttpClient } from '@angular/common/http';
+import { AuthService } from '../services/auth.service';
+import { environment } from '../../environments/environment';
+
+interface Organization {
+    _id: string;
+    name: string;
+}
+
+@Component({
+    selector: 'app-signup',
+    standalone: true,
+    imports: [CommonModule, FormsModule, RouterLink],
+    templateUrl: './signup.html',
+    styleUrl: './signup.css',
+})
+export class SignupComponent implements OnInit {
+    name = '';
+    email = '';
+    password = '';
+    organizationId = '';
+
+    organizations = signal<Organization[]>([]);
+    loading = signal(false);
+    errorMessage = signal<string | null>(null);
+
+    constructor(
+        private authService: AuthService,
+        private http: HttpClient,
+        private router: Router
+    ) {}
+
+    ngOnInit(): void {
+        // Load available organizations for the dropdown
+        this.http
+            .get<Organization[]>(`${environment.apiUrl}/organizations`)
+            .subscribe({
+                next: (orgs) => this.organizations.set(orgs),
+                error: () => this.errorMessage.set('Could not load organizations.'),
+            });
+    }
+
+    onSubmit(): void {
+        if (!this.name || !this.email || !this.password || !this.organizationId) return;
+
+        this.loading.set(true);
+        this.errorMessage.set(null);
+
+        this.authService
+            .signup({
+                name: this.name,
+                email: this.email,
+                password: this.password,
+                organization: this.organizationId,
+            })
+            .subscribe({
+                next: () => {
+                    this.loading.set(false);
+                    this.router.navigate(['/organizations']);
+                },
+                error: (err) => {
+                    this.loading.set(false);
+                    const msg =
+                        err?.error?.message || 'Signup failed. Please try again.';
+                    this.errorMessage.set(msg);
+                },
+            });
+    }
+}
+
+
+
+
+==================== src/app/user-list/user-list.ts ====================
+
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { UserService } from '../services/user.service';
+import { User } from '../models/user.model';
+import { Organization } from '../models/organization.model';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+  FormControl,
+  AbstractControl,
+  ValidationErrors,
+} from '@angular/forms';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
+import { ConfirmDialogComponent } from '../confirm-dialog/confirm-dialog';
+
+@Component({
+  selector: 'app-user-list',
+  standalone: true,
+  imports: [CommonModule, ReactiveFormsModule],
+  templateUrl: './user-list.html',
+  styleUrls: ['./user-list.css'],
+})
+export class UserList implements OnInit {
+  users: User[] = [];
+  organizations: Organization[] = [];
+  filteredUsers: User[] = [];
+  searchControl = new FormControl('');
+  loading = false;
+  errorMsg = '';
+  isFormVisible = false;
+  userForm!: FormGroup;
+  isEditing = false;
+  editingUserId: string | null = null;
+  expanded: { [key: string]: boolean } = {};
+  limit = 10;
+  showAllUsers = false;
+
+  constructor(
+    private api: UserService,
+    private fb: FormBuilder,
+    private cdr: ChangeDetectorRef,
+    private dialog: MatDialog,
+  ) {
+    this.userForm = this.fb.group({
+      name: ['', Validators.required],
+      email: ['', [Validators.required, Validators.email]],
+      password: ['', [Validators.required, Validators.minLength(6)]],
+      confirmPassword: ['', Validators.required],
+      organization: ['', Validators.required],
+    });
+
+    this.searchControl = new FormControl('');
+  }
+
+  // Function to validate that passwords are identical
+  passwordsMatchValidator(control: AbstractControl): ValidationErrors | null {
+    const password = control.get('password')?.value;
+    const confirmPassword = control.get('confirmPassword')?.value;
+
+    // We only validate if both fields have something written
+    if (password && confirmPassword && password !== confirmPassword) {
+      control.get('confirmPassword')?.setErrors({ passwordMismatch: true });
+      return { passwordMismatch: true };
+    }
+    return null;
+  }
+
+  //Function: read
+  ngOnInit(): void {
+    this.load();
+    this.loadOrganizations();
+
+    this.searchControl.valueChanges.subscribe((value) => {
+      const term = value?.toLowerCase() ?? '';
+
+      this.filteredUsers = this.users.filter((user) => user.name.toLowerCase().includes(term));
+      this.showAllUsers = false;
+      this.cdr.detectChanges();
+    });
+  }
+
+  //Getter: get visible users based on showAllUsers flag
+  get visibleUsers(): User[] {
+    if (this.showAllUsers) {
+      return this.filteredUsers;
+    }
+    return this.filteredUsers.slice(0, this.limit);
+  }
+
+  load(): void {
+    this.loading = true;
+    this.errorMsg = '';
+    this.cdr.detectChanges();
+
+    this.api.getUsers().subscribe({
+      next: (res: any) => {
+        // Handle response whether it is the array directly or an object with users property
+        if (Array.isArray(res)) {
+          this.users = res;
+        } else if (res && Array.isArray(res.users)) {
+          this.users = res.users;
+        } else {
+           this.users = [];
+           console.warn('Unexpected response format from getUsers', res);
+        }
+
+        this.filteredUsers = [...this.users];
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error(err);
+        this.errorMsg = 'Could not load users.';
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  //Function: trackBy to optimize ngFor
+  trackById(_index: number, u: User): string {
+    return u._id;
+  }
+
+  //Function: get organization name to display in the table
+  organizationLabel(u: User): string {
+    const org = u.organization;
+    if (!org) return '-';
+    if (typeof org === 'string') return org;
+    return (org as Organization).name ?? '-';
+  }
+
+  //Function: show form
+  showForm(): void {
+    this.isFormVisible = true;
+  }
+
+  //Function: load organizations for the form select
+  loadOrganizations(): void {
+    this.api.getOrganizations().subscribe({
+      next: (res) => {
+        this.organizations = res;
+        console.log('Organizations:', this.organizations);
+      },
+      error: (err) => console.error(err),
+    });
+  }
+
+  //Function: show more
+  showMore(): void {
+    this.showAllUsers = true;
+  }
+
+  //Function: show less
+  showLess(): void {
+    this.showAllUsers = false;
+  }
+
+
+  //Function: save (for both create and update)
+  save(): void {
+    if (this.userForm.invalid) return;
+
+    const { name, email, password, organization } = this.userForm.value;
+
+    if (this.isEditing && this.editingUserId) {
+      // UPDATE: we pass id, name, email, password, organization
+      this.api.updateUser(this.editingUserId, name, email, password, organization).subscribe({
+        next: () => {
+          this.resetForm();
+          this.load();
+        },
+        error: (err) => {
+          console.error(err);
+          this.errorMsg = 'Could not update user.';
+        },
+      });
+    } else {
+      // CREATE: we pass name, email, password, organization
+      this.api.createUser(name, email, password, organization).subscribe({
+        next: () => {
+          this.resetForm();
+          this.load();
+        },
+        error: (err) => {
+          console.error(err);
+          this.errorMsg = 'Could not create user.';
+        },
+      });
+    }
+  }
+
+  //Function: expand row to show details
+  toggleExpand(id: string): void {
+    this.expanded[id] = !this.expanded[id];
+  }
+
+  //Function: confirm user deletion
+  confirmDelete(id: string, name: string) {
+    const dialogRef = this.dialog.open(ConfirmDialogComponent, {
+      data: name,
+    });
+
+    dialogRef.afterClosed().subscribe((result) => {
+      if (result) {
+        this.delete(id);
+      }
+    });
+  }
+
+  //Function: edit user (shows the form with the data loaded)
+  edit(user: User): void {
+    this.isFormVisible = true;
+    this.isEditing = true;
+    this.editingUserId = user._id;
+
+    this.userForm.patchValue({
+      name: user.name,
+      organization:
+        typeof user.organization === 'string'
+          ? user.organization
+          : (user.organization as Organization)?._id,
+    });
+  }
+  //Function: reset form
+  resetForm(): void {
+    this.isFormVisible = false;
+    this.isEditing = false;
+    this.editingUserId = null;
+    this.userForm.reset();
+  }
+
+  //Function: delete user
+  delete(id: string): void {
+    this.errorMsg = '';
+    this.loading = true;
+
+    this.api.deleteUser(id).subscribe({
+      next: () => {
+        this.load();
+      },
+      error: () => {
+        this.errorMsg = 'Error deleting';
+        this.loading = false;
+      },
+    });
+  }
+}
+
+
+
+
+==================== src/environments/environment.ts ====================
+
+export const environment = {
+  apiUrl: 'http://localhost:1337'
+};
+
+
+
+==================== src/main.server.ts ====================
+
+import { BootstrapContext, bootstrapApplication } from '@angular/platform-browser';
+import { App } from './app/app';
+import { config } from './app/app.config.server';
+
+const bootstrap = (context: BootstrapContext) =>
+    bootstrapApplication(App, config, context);
+
+export default bootstrap;
+
+
+
+
+==================== src/main.ts ====================
+
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { App } from './app/app';
+
+bootstrapApplication(App, appConfig)
+  .catch((err) => console.error(err));
+
+
+
+
+==================== src/server.ts ====================
+
+import {
+  AngularNodeAppEngine,
+  createNodeRequestHandler,
+  isMainModule,
+  writeResponseToNodeResponse,
+} from '@angular/ssr/node';
+import express from 'express';
+import { join } from 'node:path';
+
+const browserDistFolder = join(import.meta.dirname, '../browser');
+
+const app = express();
+const angularApp = new AngularNodeAppEngine();
+
+/**
+ * Example Express Rest API endpoints can be defined here.
+ * Uncomment and define endpoints as necessary.
+ *
+ * Example:
+ * ```ts
+ * app.get('/api/{*splat}', (req, res) => {
+ *   // Handle API request
+ * });
+ * ```
+ */
+
+/**
+ * Serve static files from /browser
+ */
+app.use(
+  express.static(browserDistFolder, {
+    maxAge: '1y',
+    index: false,
+    redirect: false,
+  }),
+);
+
+/**
+ * Handle all other requests by rendering the Angular application.
+ */
+app.use((req, res, next) => {
+  angularApp
+    .handle(req)
+    .then((response) =>
+      response ? writeResponseToNodeResponse(response, res) : next(),
+    )
+    .catch(next);
+});
+
+/**
+ * Start the server if this module is the main entry point, or it is ran via PM2.
+ * The server listens on the port defined by the `PORT` environment variable, or defaults to 4000.
+ */
+if (isMainModule(import.meta.url) || process.env['pm_id']) {
+  const port = process.env['PORT'] || 4000;
+  app.listen(port, (error) => {
+    if (error) {
+      throw error;
+    }
+
+    console.log(`Node Express server listening on http://localhost:${port}`);
+  });
+}
+
+/**
+ * Request handler used by the Angular CLI (for dev-server and during build) or Firebase Cloud Functions.
+ */
+export const reqHandler = createNodeRequestHandler(app);
+
+
