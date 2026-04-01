@@ -1,0 +1,57 @@
+<div class="auth-page">
+    <div class="auth-card">
+        <div class="auth-header">
+            <div class="auth-logo">⬡</div>
+            <h1 class="auth-title">Welcome back</h1>
+            <p class="auth-subtitle">Sign in to your account</p>
+        </div>
+
+        <form class="auth-form" (ngSubmit)="onSubmit()">
+
+            @if (errorMessage()) {
+                <div class="auth-error">
+                    <span class="error-icon">!</span>
+                    {{ errorMessage() }}
+                </div>
+            }
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input
+                    id="email"
+                    type="email"
+                    [(ngModel)]="email"
+                    name="email"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                    required
+                />
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input
+                    id="password"
+                    type="password"
+                    [(ngModel)]="password"
+                    name="password"
+                    placeholder="••••••••"
+                    autocomplete="current-password"
+                    required
+                />
+            </div>
+
+            <button type="submit" class="auth-btn" [disabled]="loading()">
+                @if (loading()) {
+                    <span class="spinner"></span> Signing in…
+                } @else {
+                    Sign in
+                }
+            </button>
+        </form>
+
+        <p class="auth-footer">
+            Don't have an account? <a routerLink="/signup">Sign up</a>
+        </p>
+    </div>
+</div>

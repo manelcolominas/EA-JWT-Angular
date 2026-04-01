@@ -3,22 +3,29 @@
     <span class="logo">mini-spa</span>
   </div>
 
-  <nav class="nav">
-    <a
-      routerLink="/organizations"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: true }"
-    >
-      Organizations
-    </a>
-    <a
-      routerLink="/users"
-      routerLinkActive="active"
-      [routerLinkActiveOptions]="{ exact: true }"
-    >
-      Users
-    </a>
-  </nav>
+  @if (authService.isAuthenticated()) {
+    <nav class="nav">
+      <a routerLink="/organizations" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        Organizations
+      </a>
+      <a routerLink="/users" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        Users
+      </a>
+      @if (authService.currentUser()?.role === 'admin') {
+        <a routerLink="/admin" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }" class="admin-link">
+          Admin
+        </a>
+      }
+    </nav>
+
+    <div class="user-info">
+      <span class="role-chip" [class.admin]="authService.currentUser()?.role === 'admin'">
+        {{ authService.currentUser()?.role }}
+      </span>
+      <span class="user-name">{{ authService.currentUser()?.name }}</span>
+      <button class="logout-btn" (click)="logout()">Logout</button>
+    </div>
+  }
 </header>
 
 <main class="container">

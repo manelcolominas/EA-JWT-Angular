@@ -1,0 +1,52 @@
+## Structure
+
+```
+src/
+├── environments/
+│   └── environment.ts
+├── index.html
+├── main.server.ts
+├── main.ts
+├── server.ts
+└── app/
+    ├── app.ts
+    ├── app.spec.ts
+    ├── app.config.ts
+    ├── app.config.server.ts
+    ├── app.html
+    ├── app.css
+    ├── app.routes.ts
+    ├── app.routes.server.ts
+    │
+    ├── models/
+    │   ├── organization.model.ts
+    │   └── user.model.ts
+    │
+    ├── services/
+    │   ├── organization.service.ts
+    |   ├── user.service.ts
+    |   ├── user.spec.ts
+    |   └── organization.spec.ts
+    │
+    ├── organization-list/
+    │   ├── organization-list.css
+    │   ├── organization-list.html
+    │   ├── organization-list.spec.ts
+    │   └── organization-list.ts
+    │
+    ├── organization-user-manager/
+    │   ├── organization-user-manager.css
+    │   ├── organization-user-manager.html
+    │   └── organization-user-manager.ts
+    │
+    ├── user-list/
+    │   ├── user-list.html
+    │   ├── user-list.ts
+    │   └── user-list.css
+    │
+    └── confirm-dialog/
+        ├── confirm-dialog.css
+        ├── confirm-dialog.html
+        ├── confirm-dialog.ts
+        └── confirm-dialog.spec.ts
+```

@@ -1,0 +1,59 @@
+<div class="admin-page">
+    <div class="admin-header">
+        <h1 class="admin-title">Admin Panel</h1>
+        <p class="admin-subtitle">Logged in as <strong>{{ authService.currentUser()?.name }}</strong> · role: <span class="role-badge">{{ authService.currentUser()?.role }}</span></p>
+    </div>
+
+    @if (successMessage()) {
+        <div class="alert alert-success">✓ {{ successMessage() }}</div>
+    }
+    @if (errorMessage()) {
+        <div class="alert alert-error">✗ {{ errorMessage() }}</div>
+    }
+
+    <section class="admin-section">
+        <h2 class="section-title">All Users</h2>
+
+        @if (loading()) {
+            <p class="loading-text">Loading users…</p>
+        } @else if (users().length === 0) {
+            <p class="empty-text">No users found.</p>
+        } @else {
+            <table class="admin-table">
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Organization</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @for (user of users(); track user._id) {
+                        <tr>
+                            <td>{{ user.name }}</td>
+                            <td class="muted">{{ user.email }}</td>
+                            <td>
+                                <span class="role-badge" [class.admin]="user.role === 'admin'">
+                                    {{ user.role }}
+                                </span>
+                            </td>
+                            <td class="muted">{{ orgName(user.organization) }}</td>
+                            <td>
+                                <button
+                                    class="btn-delete"
+                                    (click)="deleteUser(user._id, user.name)"
+                                    [disabled]="user._id === authService.currentUser()?._id"
+                                    [title]="user._id === authService.currentUser()?._id ? 'Cannot delete yourself' : 'Delete user'"
+                                >
+                                    Delete
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        }
+    </section>
+</div>

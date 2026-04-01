@@ -40,6 +40,57 @@
   background: #f1f1f1;
 }
 
+.nav a.admin-link {
+  color: #6d28d9;
+}
+
+.nav a.admin-link:hover,
+.nav a.admin-link.active {
+  background: #ede9fe;
+}
+
+.user-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.user-name {
+  font-size: 0.875rem;
+  color: #555;
+}
+
+.role-chip {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 99px;
+  background: #f3f4f6;
+  color: #374151;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.role-chip.admin {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.logout-btn {
+  font-size: 0.8rem;
+  padding: 5px 12px;
+  border-radius: 8px;
+  border: 1px solid #e6e6e6;
+  background: white;
+  color: #333;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.logout-btn:hover {
+  background: #f1f1f1;
+}
+
 .container {
   max-width: 900px;
   margin: 0 auto;

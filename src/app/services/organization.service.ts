@@ -22,8 +22,8 @@ export class OrganizationService {
   }
 
   //Función: obtener una organización por su ID
-  getOrganizationById(id: string): Observable<Organization> {
-    return this.http.get<Organization>(`${this.baseUrl}/organizations/${id}`);
+  getOrganizationById(organizationId: string): Observable<Organization> {
+    return this.http.get<Organization>(`${this.baseUrl}/organizations/${organizationId}`);
   }
 
   //Función: crear nueva organización
@@ -32,18 +32,18 @@ export class OrganizationService {
   }
 
   //Función: actualizar organización existente
-  updateOrganization(id: string, name: string): Observable<Organization> {
-    return this.http.put<Organization>(`${this.baseUrl}/organizations/${id}`, { name });
+  updateOrganization(organizationId: string, name: string): Observable<Organization> {
+    return this.http.put<Organization>(`${this.baseUrl}/organizations/${organizationId}`, { name });
   }
 
   //Función: eliminar organización
-  deleteOrganization(id: string): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/organizations/${id}`);
+  deleteOrganization(organizationId: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/organizations/${organizationId}`);
   }
 
   //Función: obtener los usuarios de una organización
   getUsersByOrganization(organizationId: string): Observable<User[]> {
-    return this.http.get<User[]>(`${this.baseUrl}/organizations/${organizationId}/users`);
+    return this.http.get<User[]>(`${this.baseUrl}/organizations/${organizationId}/full`);
   }
 
   //Función: eliminar usuario de una organización
