@@ -1,5 +1,7 @@
 # AI
 
+Claude AI
+
 .admin-page {
     padding: 1rem 0;
 }
